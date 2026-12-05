@@ -158,8 +158,7 @@ It also integrates neatly with =use-package=:
 #+begin_src emacs-lisp
   (straight-use-package 'use-package)
   (use-package straight
-    :custom (straight-use-package-by-default t)
-    :bind  (("C-<f2>" . hydra-straight-helper/body)))
+    :custom (straight-use-package-by-default t))
 #+end_src
 
 For reference, here is how to configure =use-package= with =package.el=: first add the GNU ELPA
@@ -189,17 +188,20 @@ The typical caveat of using bleeding-edge software is the occasional need for ma
 (hopefully) temporary workarounds to address issues in broken packages.
 
 #+begin_src emacs-lisp
+  ;; A bunch of packages need it, including magit; register before org
+  (use-package compat
+    :straight (:host github
+               :repo "emacs-compat/compat"))
+
+  ;; Use Emacs' built-in project to avoid clashes with straight's copy
+  (straight-use-package '(project :type built-in))
+
   ;; All sorts of nasty things happen if wrong Org version
   (straight-use-package 'org)
 
   ;; Nix-mode needs this package
   (use-package reformatter
     :straight t)
-
-  ;; A bunch of packages need it, including magit
-  (use-package compat
-    :straight (:host github
-               :repo "emacs-compat/compat"))
 #+end_src
 
 Other workarounds:
@@ -620,11 +622,13 @@ Here is a nice example for =straight.el= (the =:color= keyword symbol has a spec
     ("u" straight-push-all)
     ("U" straight-push-package)
     ("w" straight-watcher-start)
-    ("W" straight-watcher-quit)
+    ("W" straight-watcher-stop)
     ("g" straight-get-recipe)
     ("e" straight-prune-build)
     ("v" straight-freeze-versions)
     ("q" nil :color blue))
+
+  (bind-key "C-<f2>" #'hydra-straight-helper/body)
 #+end_src
 
 ** Exploring command options with which-key
@@ -778,7 +782,7 @@ configuration here because most of its defaults already suit my workflow.
 
 #+begin_src emacs-lisp
   (use-package eglot
-    :straight t
+    :straight nil
     :defer t)
 #+end_src
 
@@ -809,7 +813,7 @@ Flyspell does a lot out of the box, so my configuration is minimal.
     :straight nil
     :hook
     ((prog-mode . flyspell-prog-mode)
-     (text-mode . turn-on-flyspell))
+     (text-mode . flyspell-mode))
     :config
     (flyspell-mode +1))
 #+end_src
@@ -1091,6 +1095,9 @@ prompt resembling my Zsh prompt. Use =clear 1= to get the same behavior as Bash'
   (use-package eshell
     :straight nil
     :preface
+    (defvar eshell-visual-commands)
+    (declare-function eshell/pwd "em-dirs")
+    (declare-function eshell/alias "em-alias")
     (defun my-exit ()
       "Remove window when exiting"
       (when (not (one-window-p))
@@ -1246,7 +1253,8 @@ packages, giving EWW an Org-like appearance. This is useful when comparing progr
                        (let ((sym (language-detection-string code)))
                          (and sym (symbol-name sym)))))
              (mode (and lang
-                        (shr-tag-pre-highlight--get-lang-mode lang))))
+                        (shr-tag-pre-highlight--get-lang-mode lang)))
+             start end)
         (shr-ensure-newline)
         (shr-ensure-newline)
         (setq start (point))
@@ -1291,6 +1299,8 @@ And now that we are here, why don't we surf YouTube with this amazing package:
   (use-package elfeed-tube
     :straight t
     :after elfeed
+    :preface
+    (declare-function elfeed-tube-setup "elfeed-tube")
     :config
     (elfeed-tube-setup)
     :bind
@@ -1463,7 +1473,6 @@ The youngest language on this list is similar in spirit to Clojure but compiles 
     (hy-mode . company-mode)
     (hy-mode . (lambda () (lispy-mode 1)))
     :config
-    (add-hook 'hy-mode-hook #'paredit-mode)
     (add-hook 'hy-mode-hook #'rainbow-delimiters-mode))
 #+end_src
 
@@ -1505,7 +1514,10 @@ I am managing the package myself locally for now:
 
 #+begin_src emacs-lisp
   (use-package bqn-mode
-    :straight t
+    :straight (:local-repo "bqn-mode" :type nil)
+    :preface
+    (declare-function bqn-comint-evaluate-command "bqn-comint")
+    (declare-function bqn--comint-call-process-silently "bqn-comint")
     :init
     ;; Rudimentary org-babel support
     (add-to-list 'org-babel-tangle-lang-exts '("bqn" . "bqn"))
@@ -1521,7 +1533,7 @@ I am managing the package myself locally for now:
     	  (format "%s=%S" (car pair) (org-babel-bqn-var-to-bqn (cdr pair))))
     	vars "\n")
          "\n" body "\n")))
-    (defun org-babel-execute:bqn (body params)
+    (defun org-babel-execute:bqn (body _params)
       "Execute a block of BQN code with org-babel."
       (message "Executing BQN source code block")
       (bqn-comint-evaluate-command body))
@@ -1540,7 +1552,8 @@ I am managing the package myself locally for now:
     (advice-add 'quail-completion :around #'quail-completion--disable-for-bqn)
     
     (defun bqn-explain-line ()
-      "Explain the current line in BQN, displaying the explanation result in the minibuffer."
+      "Explain the current line in BQN.
+Display the explanation result in the minibuffer."
       (interactive)
       ;; Capture the current line's content
       (let* ((current-line (thing-at-point 'line t))
@@ -1581,8 +1594,8 @@ I am managing the package myself locally for now:
     
     (defun my-bqn-mode-custom-faces ()
       "Customize string face for BQN mode."
-      (set (make-local-variable 'font-lock-string-face)
-    	 '(:foreground "#ABB2BF"))
+      (face-remap-add-relative 'font-lock-string-face
+                               '(:foreground "#ABB2BF"))
       (font-lock-add-keywords nil
                               '(("\\({\\|}\\)"
     			       0 'font-lock-type-face)))
@@ -1633,7 +1646,7 @@ Here I plan to add small packages I write from time to time, mainly for non-triv
 tasks that I encounter at work.
 
 #+begin_src emacs-lisp :tangle ../lib/parse-greenx.el
-  ;;; parse-greenx.el --- Utilities to refactor GreenX library
+  ;;; parse-greenx.el --- Utilities to refactor GreenX library -*- lexical-binding: t; -*-
 
   ;; Copyright (C) Dr. Ramon L. Panades Barrueta
 
@@ -1704,9 +1717,9 @@ tasks that I encounter at work.
 Fortran is a major component of my work as a physicist; this package provides everything I need.
 
 #+begin_src emacs-lisp
-  (use-package f90-mode
+  (use-package f90
     :straight nil
-    :mode ("\\.f90\\'")
+    :mode ("\\.f90\\'" . f90-mode)
     :hook
     (f90-mode . (lambda () (setq flycheck-gfortran-args "-ffree-form"))))
 #+end_src
@@ -1718,7 +1731,7 @@ using the Implicit Reference to Parameters (IRP) method. I have developed a deri
 for IRPF90:
 
 #+begin_src emacs-lisp :tangle ../lib/irp-mode.el
-  ;;; irp-mode.el --- A major mode for dealing with IRPF90 files
+  ;;; irp-mode.el --- A major mode for dealing with IRPF90 files -*- lexical-binding: t; -*-
 
   ;;; Commentary:
   ;; An attempt to support Scemama's IRPF90 in Emacs
@@ -1933,7 +1946,8 @@ Emacs experience with Maxima.
   (use-package maxima
     :straight t
     :init
-    (setq org-format-latex-options (plist-put org-format-latex-options :scale 2.0)
+    (setq org-latex-preview-appearance-options
+          (plist-put org-latex-preview-appearance-options :scale 2.0)
           maxima-display-maxima-buffer nil)
     (add-to-list 'auto-mode-alist
                  (cons "\\.mac\\'" 'maxima-mode))
@@ -1995,7 +2009,7 @@ The best of Python and Bash, in a single shell:
   (use-package haskell-mode
     :straight t
     :init
-    (setq flymake-allowed-file-name-masks nil)
+    (setq flymake-proc-allowed-file-name-masks nil)
     :custom
     (haskell-process-load-or-reload-prompt t)
     (haskell-process-auto-import-loaded-modules t)
@@ -2073,12 +2087,12 @@ look gorgeous.
     (add-to-list 'org-src-lang-modes '("jupyter-apl" . dyalog))
     (setq org-babel-clojure-backend 'cider)
     (setq org-latex-pdf-process '("latexmk -shell-escape -pdf -outdir=%o %f"))
-    (setq org-preview-latex-default-process 'imagemagick)
+    (setq org-latex-preview-process-default 'imagemagick)
     (setq org-file-apps '(("\\.pdf\\'" . "evince %s")))
     (setq org-src-window-setup 'current-window)
     (setq org-startup-indented t)
     (setq org-highlight-latex-and-related '(native))
-    (setq org-latex-listings 'minted
+    (setq org-latex-src-block-backend 'minted
           org-latex-packages-alist '(("" "minted")))
     (setq org-startup-with-inline-images t)
     (setq org-todo-keywords
@@ -2089,7 +2103,8 @@ look gorgeous.
             ("VERIFY" . "light goldenrod") ("URGENT" . "orange") ("PARTIAL" . "burlywood")
             ("OPTIONAL" . "green") ("IRRELEVANT" . "LightBlue1")
             ("DELEGATED" . "aquamarine3")))
-    (plist-put org-format-latex-options :scale 3.0)
+    (setq org-latex-preview-appearance-options
+          (plist-put org-latex-preview-appearance-options :scale 3.0))
     (add-hook 'org-babel-after-execute-hook 'org-redisplay-inline-images))
 
   (use-package org-superstar
@@ -2261,8 +2276,9 @@ AUCTeX provides everything you could need for working with LaTeX, and more.
   (use-package emmet-mode
     :straight t)
 
-  (use-package js-mode :straight nil
-    :mode ("\\.js\\'"))
+  (use-package js
+    :straight nil
+    :mode ("\\.js\\'" . js-mode))
 
   (use-package simple-httpd
     :straight t)

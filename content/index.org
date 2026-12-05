@@ -198,6 +198,9 @@ The typical caveat of using bleeding-edge software is the occasional need for ma
 
   ;; All sorts of nasty things happen if wrong Org version
   (straight-use-package 'org)
+  ;; Workaround for Org 10-pre: `org-font-lock' uses `org-archive-tag'
+  ;; before `org-archive' is loaded.
+  (defvar org-archive-tag "ARCHIVE")
 
   ;; Nix-mode needs this package
   (use-package reformatter
